@@ -1,0 +1,14 @@
+.splash-container {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100svh;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  background: #fff;
+}
+.splash-logo {
+  display: block;
+  width: min(460px, 80vw);
+  height: auto;
+}

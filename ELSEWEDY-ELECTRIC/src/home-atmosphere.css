@@ -1,0 +1,163 @@
+/* One continuous surface behind the public page. */
+.home-page {
+  position: relative;
+  isolation: isolate;
+}
+.home-page > main,
+.home-page > .footer {
+  position: relative;
+  z-index: 1;
+}
+.home-atmosphere {
+  --atmosphere-base: #f7f9fc;
+  --atmosphere-edge: #eaf0f6;
+  --contour-color: 67 100 130;
+  --glow-cool: 62 157 183;
+  --glow-warm: 217 50 64;
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 85% 15%, rgb(188 209 225 / 32%), transparent 50%),
+    linear-gradient(155deg, var(--atmosphere-base), var(--atmosphere-edge));
+}
+html[data-theme="dark"] .home-atmosphere {
+  --atmosphere-base: #101b2b;
+  --atmosphere-edge: #192b3e;
+  --contour-color: 135 170 195;
+  --glow-cool: 65 161 190;
+  --glow-warm: 226 52 70;
+}
+.home-atmosphere .data-landscape,
+.home-page .home-atmosphere .data-landscape {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: .8;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 88%, transparent);
+}
+.home-atmosphere .home-contours {
+  position: absolute;
+  inset: -5%;
+  width: 110%;
+  height: 110%;
+  fill: none;
+  stroke: rgb(var(--contour-color) / 8%);
+  stroke-width: 0.8;
+  mask-image: linear-gradient(125deg, transparent 8%, #000 48%, #000 90%, transparent);
+  animation: contour-drift 28s ease-in-out infinite alternate;
+}
+.home-pointer-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 350ms ease;
+  background:
+    radial-gradient(240px circle at var(--pointer-x, 50%) var(--pointer-y, 50%), rgb(var(--glow-cool) / 16%), transparent 74%),
+    radial-gradient(340px circle at calc(var(--pointer-x, 50%) + 70px) calc(var(--pointer-y, 50%) + 45px), rgb(var(--glow-warm) / 9%), transparent 75%);
+}
+.home-pointer-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-radial-gradient(
+    circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
+    transparent 0 25px,
+    rgb(var(--glow-cool) / 16%) 26px 27px,
+    transparent 28px 49px
+  );
+  mask-image: radial-gradient(220px circle at var(--pointer-x, 50%) var(--pointer-y, 50%), #000, transparent 85%);
+  animation: glow-breathe 3s ease-in-out infinite;
+}
+.has-pointer-glow .home-pointer-glow { opacity: 1; }
+
+/* Let the navigation and footer share the page atmosphere. */
+html[data-theme] .home-page .navbar {
+  isolation: isolate;
+  background: transparent;
+  border: 0;
+}
+.home-page .navbar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -18px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(247 249 252 / 74%), rgb(247 249 252 / 22%) 72%, transparent);
+  backdrop-filter: blur(12px);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+}
+html[data-theme="dark"] .home-page .navbar::before {
+  background: linear-gradient(to bottom, rgb(16 27 43 / 78%), rgb(16 27 43 / 22%) 72%, transparent);
+}
+html[data-theme] .home-page .footer {
+  background: transparent;
+  color: light-dark(#243447, #f1f5f9);
+  padding-top: clamp(36px, 5vw, 72px);
+}
+html[data-theme] .home-page .footer :is(h3, h4) {
+  color: light-dark(#243447, #f1f5f9);
+}
+html[data-theme] .home-page .footer :is(p, small, a, .footer-bottom) {
+  color: light-dark(#536174, #b3c1d2);
+}
+html[data-theme] .home-page .footer nav a:hover {
+  color: light-dark(#b91c22, #ff4b55);
+}
+html[data-theme] .home-page .footer .footer-bottom {
+  border: 0;
+  padding-top: 0;
+  margin-top: 24px;
+}
+.home-page .hero-landscape-area,
+html[data-theme="dark"] .home-page .hero-landscape-area,
+html[data-theme] .home-page main .about-section {
+  background: transparent;
+}
+
+/* The same ambient surface spans both sides of the authentication layout. */
+.login-page {
+  position: relative;
+  isolation: isolate;
+}
+.login-page > :is(.login-visual-panel, .auth-form-panel) {
+  position: relative;
+  z-index: 1;
+}
+html[data-theme] .login-page .login-visual-panel,
+html[data-theme] .login-page .auth-form-panel {
+  background: transparent;
+}
+.login-page .login-visual-panel::before,
+.login-page .login-visual-panel::after {
+  display: none;
+}
+html[data-theme="light"] .login-page .login-visual-panel {
+  color: #1b2b42;
+}
+html[data-theme="light"] .login-page .login-visual-panel .login-visual-description {
+  color: #536174;
+}
+html[data-theme="dark"] .login-page .login-visual-panel {
+  color: #f1f5f9;
+}
+
+/* Keep the primary 3D action legible in both themes and interaction states. */
+@keyframes contour-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-2%, 1.5%, 0); }
+}
+@keyframes glow-breathe {
+  0%, 100% { opacity: .4; }
+  50% { opacity: .9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-atmosphere .home-contours,
+  .home-pointer-glow::after { animation: none; }
+  .home-pointer-glow { display: none; }
+}

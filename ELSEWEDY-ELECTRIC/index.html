@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("swedec-theme") === "dark" ? "dark" : "light";
+      } catch {
+        document.documentElement.dataset.theme = "light";
+      }
+    </script>
+    <script>
+      if (location.pathname === "/" || location.pathname === "/home") {
+        const poster = document.createElement("link");
+        poster.rel = "preload";
+        poster.as = "image";
+        poster.href = "/models/hero-dry.webp";
+        poster.fetchPriority = "high";
+        document.head.appendChild(poster);
+      }
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SWEDEC AI</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

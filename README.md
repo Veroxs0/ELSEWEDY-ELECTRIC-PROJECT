@@ -4,16 +4,6 @@ An end-to-end **Multi-Agent AI & 3D CAD Engineering Platform** that automates el
 
 ---
 
-## Demo Video (Full Walkthrough — 1080p, Arabic Voiceover & Subtitles)
-
-[![Watch Full 1080p Demo Video](docs/demo_preview.gif)](https://github.com/AhmedTarekOfficial/Extract_information/releases/download/v1.0.0/demo_elsewedy_ai_full_ar.mp4)
-
-> **[▶ Watch / Download Full 6-Minute 1080p Demo Video (`demo_elsewedy_ai_full_ar.mp4`)](https://github.com/AhmedTarekOfficial/Extract_information/releases/download/v1.0.0/demo_elsewedy_ai_full_ar.mp4)**  
-> Includes enhanced studio Arabic voiceover, real-time word-highlighted Arabic subtitles, live multi-turn AI Assistant, MCP Multi-Agent architecture, Engineer Technical Brief & BOM, and interactive **Zoo MCP Colored 3D CAD** (`Disassemble`, Blue Hover Part Inspector with `mm` dimensions, and `.STEP / .GLB / .KCL` exports).
-
-![Platform Highlights — 6 Scenes](docs/demo_showcase.jpg)
-
----
 
 ## Core Architecture & Features
 
@@ -120,9 +110,6 @@ Extract_information/
 │   ├── schema.sql                       # SQLite schema
 │   ├── init_db.py                       # Database initializer
 │   └── cad_models/                      # Saved Zoo MCP .glb / .step / .kcl outputs
-├── docs/
-│   ├── demo_preview.gif                 # Inline README demo highlight GIF
-│   └── demo_showcase.jpg                # 6-scene visual platform overview
 ├── ELSEWEDY-ELECTRIC/                   # Active React + Vite + Three.js frontend
 │   └── src/
 │       ├── pages/                       # Client & Engineer pages

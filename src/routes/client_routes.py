@@ -3,9 +3,10 @@ Routes: clients — العملاء.
 
 One class: ClientRoutes -> /clients
 """
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from src.auth_deps import require_platform_admin
 from src.database import get_connection
 
 
@@ -27,7 +28,7 @@ class ClientIn(BaseModel):
 class ClientRoutes:
     """CRUD للعملاء — /clients"""
 
-    router = APIRouter(prefix="/clients", tags=["Clients"])
+    router = APIRouter(prefix="/clients", tags=["Clients"], dependencies=[Depends(require_platform_admin)])
 
     # -- READ ---------------------------------------------------------------
     @router.get("", summary="List clients (optionally only active ones)")

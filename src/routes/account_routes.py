@@ -8,9 +8,10 @@ Two classes in one module because a login account belongs to a user:
 import hashlib
 import os
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from src.auth_deps import require_platform_admin
 from src.database import get_connection
 
 
@@ -62,7 +63,7 @@ class AccountUpdate(BaseModel):
 class UserRoutes:
     """CRUD للمستخدمين — /users (بدون أي بيانات حساسة)"""
 
-    router = APIRouter(prefix="/users", tags=["Users & Accounts"])
+    router = APIRouter(prefix="/users", tags=["Users & Accounts"], dependencies=[Depends(require_platform_admin)])
 
     # -- READ ---------------------------------------------------------------
     @router.get("", summary="List users (optionally filter by role)")
@@ -152,6 +153,11 @@ class UserRoutes:
             )
             if cursor.rowcount == 0:
                 raise HTTPException(404, f"User {user_id} not found")
+            if "role" in updates:
+                conn.execute(
+                    "UPDATE auth_sessions SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL",
+                    (user_id,),
+                )
         return {"id": user_id, "updated": list(updates.keys())}
 
     # -- DELETE ---------------------------------------------------------------
@@ -168,7 +174,7 @@ class UserRoutes:
 class AccountRoutes:
     """حسابات الدخول — /accounts (الـ password_hash لا يُعاد أبداً)"""
 
-    router = APIRouter(prefix="/accounts", tags=["Users & Accounts"])
+    router = APIRouter(prefix="/accounts", tags=["Users & Accounts"], dependencies=[Depends(require_platform_admin)])
 
     # -- READ ---------------------------------------------------------------
     @router.get("", summary="List accounts (safe fields only)")
@@ -256,6 +262,13 @@ class AccountRoutes:
             )
             if cursor.rowcount == 0:
                 raise HTTPException(404, f"Account {account_id} not found")
+            if "password_hash" in updates or "account_status" in updates:
+                conn.execute(
+                    """UPDATE auth_sessions SET revoked_at = datetime('now')
+                         WHERE user_id = (SELECT user_id FROM accounts WHERE id = ?)
+                           AND revoked_at IS NULL""",
+                    (account_id,),
+                )
         return {"id": account_id, "updated": list(updates.keys())}
 
     # -- DELETE ---------------------------------------------------------------

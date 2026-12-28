@@ -11,6 +11,10 @@ import secrets
 import sqlite3
 from typing import Callable
 
+# Platform-only administration until organization memberships are available.
+ADMIN_ROLES = ('admin',)
+ENGINEERING_ROLES = ('admin', 'manager', 'engineer')
+
 from fastapi import Depends, Header, HTTPException, status
 
 from src.database import get_connection
@@ -137,3 +141,7 @@ def require_roles(*allowed_roles: str) -> Callable:
         return current_user
 
     return _checker
+
+
+require_platform_admin = require_roles(*ADMIN_ROLES)
+require_engineering_role = require_roles(*ENGINEERING_ROLES)

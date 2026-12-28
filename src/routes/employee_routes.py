@@ -6,9 +6,10 @@ Three classes in one module because they belong to the same domain:
   - ManagerRoutes   -> /managers    المديرون (كيان مستقل)
   - JobRoutes       -> /jobs        المسميات الوظيفية
 """
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from src.auth_deps import require_platform_admin
 from src.database import get_connection
 
 
@@ -63,7 +64,7 @@ def _translate_fk_errors(exc: Exception, table: str) -> HTTPException:
 class EmployeeRoutes:
     """CRUD للموظفين — /employees"""
 
-    router = APIRouter(prefix="/employees", tags=["Employees"])
+    router = APIRouter(prefix="/employees", tags=["Employees"], dependencies=[Depends(require_platform_admin)])
 
     # -- READ ---------------------------------------------------------------
     @router.get("", summary="List employees (with names, not just ids)")
@@ -190,7 +191,7 @@ class EmployeeRoutes:
 class ManagerRoutes:
     """CRUD للمديرين — /managers"""
 
-    router = APIRouter(prefix="/managers", tags=["Managers"])
+    router = APIRouter(prefix="/managers", tags=["Managers"], dependencies=[Depends(require_platform_admin)])
 
     # -- READ ---------------------------------------------------------------
     @router.get("", summary="List managers (with department name)")
@@ -266,7 +267,7 @@ class ManagerRoutes:
 class JobRoutes:
     """CRUD للوظائف — /jobs"""
 
-    router = APIRouter(prefix="/jobs", tags=["Jobs"])
+    router = APIRouter(prefix="/jobs", tags=["Jobs"], dependencies=[Depends(require_platform_admin)])
 
     # -- READ ---------------------------------------------------------------
     @router.get("", summary="List all job titles")

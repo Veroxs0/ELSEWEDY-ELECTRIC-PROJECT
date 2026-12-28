@@ -23,7 +23,8 @@ from src.agentic_system.mcp_server.zoo_cad import (
 )
 from src.agentic_system.multi_agent import run_multi_agent
 from src.agentic_system.multi_agent.llm_router import get_llm_router
-from src.auth_deps import get_current_user
+from src.auth_deps import get_current_user, require_engineering_role
+from src.security_controls import read_limited_upload, safe_document_name, scoped_agent_session
 from src.database import get_connection
 
 VALID_STATUSES = {"In Progress", "Under Review", "On Track", "On Hold", "Completed"}
@@ -998,7 +999,7 @@ class WorkspaceRoutes:
     def generate_project_cad(
         project_id: str,
         payload: CadGenerateIn | None = None,
-        current_user: dict = Depends(get_current_user),
+        current_user: dict = Depends(require_engineering_role),
     ):
         with get_connection() as conn:
             row = conn.execute(
@@ -1078,7 +1079,7 @@ class WorkspaceRoutes:
     )
     def approve_project_brief(
         project_id: str,
-        current_user: dict = Depends(get_current_user),
+        current_user: dict = Depends(require_engineering_role),
     ):
         with get_connection() as conn:
             row = conn.execute(
@@ -1179,7 +1180,7 @@ class WorkspaceRoutes:
     def engineer_brief_chat(
         project_id: str,
         payload: EngineerBriefChatIn,
-        current_user: dict = Depends(get_current_user),
+        current_user: dict = Depends(require_engineering_role),
     ):
         with get_connection() as conn:
             row = conn.execute(
@@ -1193,7 +1194,7 @@ class WorkspaceRoutes:
             project = _serialize_project(row, documents=docs, requirements=reqs)
 
         bom = _build_engineering_bom(project)
-        session_id = (payload.session_id or f"eng-brief-{project_id}").strip()
+        session_id = scoped_agent_session(current_user, "engineering-brief", payload.session_id, resource_id=project_id)
         engineer_message = payload.message.strip()
 
         enriched_prompt = (
@@ -1308,7 +1309,7 @@ class WorkspaceRoutes:
             docs, reqs = _load_project_children(conn, project_id)
             project = _serialize_project(row, documents=docs, requirements=reqs)
 
-        session_id = (payload.session_id or f"client-req-{project_id}").strip()
+        session_id = scoped_agent_session(current_user, "client-request", payload.session_id, resource_id=project_id)
         client_message = payload.message.strip()
 
         try:
@@ -1496,11 +1497,6 @@ class WorkspaceRoutes:
         file: UploadFile = File(...),
         current_user: dict = Depends(get_current_user),
     ):
-        contents = await file.read()
-        size = len(contents)
-        filename = file.filename or "document.pdf"
-        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "file"
-
         with get_connection() as conn:
             row = conn.execute(
                 "SELECT owner_user_id FROM projects WHERE id = ?", (project_id,)
@@ -1509,6 +1505,10 @@ class WorkspaceRoutes:
                 raise HTTPException(404, "Project not found.")
             if not _can_access_project(current_user, row["owner_user_id"]):
                 raise HTTPException(403, "Not authorized.")
+
+            filename = safe_document_name(file.filename)
+            ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "file"
+            size = len(await read_limited_upload(file))
 
             conn.execute(
                 """

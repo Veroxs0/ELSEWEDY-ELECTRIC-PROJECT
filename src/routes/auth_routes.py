@@ -108,8 +108,8 @@ class RegisterIn(BaseModel):
     @field_validator("role")
     @classmethod
     def check_role(cls, value: str) -> str:
-        if value not in ("employee", "manager", "client", "sales", "engineer"):
-            raise ValueError("Invalid role.")
+        if value not in ("employee", "client"):
+            raise ValueError("Public registration is limited to standard users.")
         return value
 
 
@@ -228,7 +228,7 @@ class AuthRoutes:
         if not payload.accept_terms:
             raise HTTPException(400, "You must accept the terms to register.")
 
-        db_role = "manager" if payload.role == "manager" else "employee"
+        db_role = "employee"
 
         with get_connection() as conn:
             existing = conn.execute(
@@ -295,76 +295,15 @@ class AuthRoutes:
             },
         }
 
-    @router.post("/register-company", status_code=201, summary="Create a company workspace and admin account")
+    @router.post("/register-company", status_code=201, summary="Company workspace registration (temporarily paused)")
     async def register_company(payload: CompanyRegisterIn):
-        if not payload.accept_terms:
-            raise HTTPException(400, "You must accept the terms to register.")
-
-        with get_connection() as conn:
-            existing_user = conn.execute(
-                "SELECT id FROM users WHERE lower(email) = ?", (payload.company_email,)
-            ).fetchone()
-            if existing_user is not None:
-                raise HTTPException(400, "This work email is already registered.")
-
-            existing_org = conn.execute(
-                "SELECT id FROM organizations WHERE lower(name) = ?",
-                (payload.company_name.strip().lower(),),
-            ).fetchone()
-            if existing_org is not None:
-                raise HTTPException(400, "A company with this name is already registered.")
-
-            username = _generate_unique_username(conn, payload.company_email)
-
-            try:
-                conn.execute(
-                    """
-                    INSERT INTO organizations (name, head_office_location, email)
-                    VALUES (?, ?, ?)
-                    """,
-                    (
-                        payload.company_name.strip(),
-                        (payload.country or "").strip() or None,
-                        payload.company_email,
-                    ),
-                )
-                cursor = conn.execute(
-                    """
-                    INSERT INTO users (username, email, full_name, department, role)
-                    VALUES (?, ?, ?, ?, 'admin')
-                    """,
-                    (
-                        username,
-                        payload.company_email,
-                        payload.full_name.strip(),
-                        (payload.job_title or "").strip(),
-                    ),
-                )
-                user_id = cursor.lastrowid
-                conn.execute(
-                    "INSERT INTO accounts (user_id, password_hash) VALUES (?, ?)",
-                    (user_id, hash_password(payload.password)),
-                )
-                access_token = create_session_token(conn, user_id, remember=False)
-            except Exception as exc:
-                raise HTTPException(400, str(exc)) from exc
-
-        return {
-            "message": "Company workspace created successfully.",
-            "access_token": access_token,
-            "token_type": "bearer",
-            "user": {
-                "id": user_id,
-                "username": username,
-                "email": payload.company_email,
-                "full_name": payload.full_name.strip(),
-                "phone": "",
-                "department": (payload.job_title or "").strip(),
-                "engineering_license_id": "",
-                "role": "admin",
-                "account_status": "active",
-            },
-        }
+        # A company administrator must be scoped to an actual organization.
+        # The current schema has no such membership; fail closed until tenant
+        # onboarding and verified invitation management are implemented.
+        raise HTTPException(
+            status_code=503,
+            detail="Company registration requires workspace verification. Contact your administrator.",
+        )
 
     @router.get("/me", summary="Return the currently authenticated user")
     async def get_me(current_user: dict = Depends(get_current_user)):

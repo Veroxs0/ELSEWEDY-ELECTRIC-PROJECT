@@ -12,9 +12,11 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from src.auth_deps import ENGINEERING_ROLES, get_current_user, require_platform_admin
+from src.security_controls import scoped_agent_session
 from src.agentic_system.knowledge.Retrival import FundamentalsVectorStore
 from src.agentic_system.mcp_server import SCRATCHPAD_STORE, get_mcp_client
 from src.agentic_system.multi_agent import (
@@ -35,10 +37,10 @@ class AgentChatRequest(BaseModel):
 class AgentRoutes:
     """Supervisor + ReAct Sub-Workers API — /agent"""
 
-    router = APIRouter(prefix="/agent", tags=["Multi-Agent AI Assistant"])
+    router = APIRouter(prefix="/agent", tags=["Multi-Agent AI Assistant"], dependencies=[Depends(get_current_user)])
 
     @router.get("/health", summary="Check Multi-Agent LLM fallback chain, MCP tools, Tavily & RAG readiness")
-    async def agent_health():
+    async def agent_health(current_user: dict = Depends(require_platform_admin)):
         chain = [c.label for c in get_llm_fallback_chain()]
         try:
             rag_count = FundamentalsVectorStore().count()
@@ -66,26 +68,33 @@ class AgentRoutes:
         }
 
     @router.post("/chat", summary="Send a message to the Transformer Multi-Agent Supervisor")
-    def agent_chat(payload: AgentChatRequest):
+    def agent_chat(payload: AgentChatRequest, current_user: dict = Depends(get_current_user)):
+        if payload.user_role == "engineer" and current_user["role"] not in ENGINEERING_ROLES:
+            raise HTTPException(403, "Engineering access is required.")
+        # A caller can request client mode, but engineering mode requires a
+        # trusted server-side role. Scope the conversation to the current user.
+        conversation_id = scoped_agent_session(current_user, "assistant", payload.session_id)
         try:
             return run_multi_agent(
                 message=payload.message,
-                session_id=payload.session_id,
+                session_id=conversation_id,
                 user_role=payload.user_role,
             )
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Multi-agent execution error: {exc}") from exc
+            raise HTTPException(status_code=500, detail="The assistant could not complete this request.") from exc
 
     @router.get("/sessions/{session_id}", summary="Get conversation history and latest technical brief")
-    async def agent_session(session_id: str):
-        return get_session(session_id)
+    async def agent_session(session_id: str, current_user: dict = Depends(get_current_user)):
+        return get_session(scoped_agent_session(current_user, 'assistant', session_id))
 
     @router.get("/sessions/{session_id}/sketch", summary="Inspect MCP Reasoning Scratchpad drafts for a session")
-    async def agent_session_sketch(session_id: str):
-        return SCRATCHPAD_STORE.get_sketch(session_id=f"{session_id}:supervisor")
+    async def agent_session_sketch(session_id: str, current_user: dict = Depends(get_current_user)):
+        conversation_id = scoped_agent_session(current_user, "assistant", session_id)
+        return SCRATCHPAD_STORE.get_sketch(session_id=f"{conversation_id}:supervisor")
 
     @router.delete("/sessions/{session_id}", summary="Clear a conversation session")
-    async def delete_agent_session(session_id: str):
-        clear_session(session_id)
-        SCRATCHPAD_STORE.clear_sketch(session_id=f"{session_id}:supervisor")
+    async def delete_agent_session(session_id: str, current_user: dict = Depends(get_current_user)):
+        conversation_id = scoped_agent_session(current_user, "assistant", session_id)
+        clear_session(conversation_id)
+        SCRATCHPAD_STORE.clear_sketch(session_id=f"{conversation_id}:supervisor")
         return {"cleared": session_id}

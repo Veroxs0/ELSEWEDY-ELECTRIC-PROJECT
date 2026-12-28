@@ -5,9 +5,10 @@ Grouped in two classes because they are closely related:
   - OrganizationRoutes      -> /organizations        المؤسسات الرئيسية
   - SubOrganizationRoutes   -> /branches              الفروع التابعة
 """
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from src.auth_deps import require_platform_admin
 from src.database import get_connection
 
 
@@ -35,7 +36,7 @@ class SubOrganizationIn(BaseModel):
 class OrganizationRoutes:
     """CRUD للمؤسسات الرئيسية — /organizations"""
 
-    router = APIRouter(prefix="/organizations", tags=["Organizations"])
+    router = APIRouter(prefix="/organizations", tags=["Organizations"], dependencies=[Depends(require_platform_admin)])
 
     # -- READ ---------------------------------------------------------------
     @router.get("", summary="List all organizations")
@@ -108,7 +109,7 @@ class OrganizationRoutes:
 class SubOrganizationRoutes:
     """CRUD للفروع — /branches (كل فرع تابع لمؤسسة رئيسية)"""
 
-    router = APIRouter(prefix="/branches", tags=["Organizations"])
+    router = APIRouter(prefix="/branches", tags=["Organizations"], dependencies=[Depends(require_platform_admin)])
 
     # -- READ ---------------------------------------------------------------
     @router.get("", summary="List branches (optionally filter by organization)")
